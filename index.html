@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LUMIOS Cartes — Le simulateur officiel</title>
+<meta name="description" content="Jouez en ligne au jeu de 52 cartes LUMIOS : transformez les 5 cartes rouges à la couleur de votre équipe !">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --red:#ff2e4d;
+  --blue:#26a8ff;
+  --green:#2dff8f;
+  --bg0:#05070f;
+  --bg1:#0b1020;
+  --card:#12172b;
+  --card-edge:#232b4a;
+  --txt:#e8ecff;
+  --muted:#8b93b8;
+  --gold:#ffd166;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{
+  font-family:'Rajdhani',sans-serif;
+  color:var(--txt);
+  background:
+    radial-gradient(1200px 600px at 20% -10%, rgba(38,168,255,.10), transparent 60%),
+    radial-gradient(1000px 500px at 90% 110%, rgba(45,255,143,.09), transparent 60%),
+    radial-gradient(800px 500px at 60% 40%, rgba(255,46,77,.05), transparent 60%),
+    linear-gradient(180deg, var(--bg1), var(--bg0));
+  min-height:100vh;
+  overflow-x:hidden;
+}
+h1,h2,h3,.brand{font-family:'Orbitron',sans-serif}
+
+/* ============ HEADER ============ */
+header{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:14px 22px;gap:12px;flex-wrap:wrap;
+}
+.brand{
+  font-size:clamp(22px,3.4vw,34px);font-weight:900;letter-spacing:.14em;
+  background:linear-gradient(90deg,var(--red),var(--blue),var(--green));
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 0 14px rgba(38,168,255,.45));
+  text-transform:uppercase;
+}
+.brand small{
+  display:block;font-family:'Rajdhani';font-weight:600;font-size:.42em;
+  letter-spacing:.42em;color:var(--muted);-webkit-text-fill-color:var(--muted);
+}
+.hbtns{display:flex;gap:8px;flex-wrap:wrap}
+.btn{
+  font-family:'Rajdhani';font-weight:700;font-size:15px;letter-spacing:.08em;
+  color:var(--txt);background:rgba(255,255,255,.05);
+  border:1px solid var(--card-edge);border-radius:12px;
+  padding:9px 16px;cursor:pointer;transition:.2s;text-transform:uppercase;
+}
+.btn:hover{background:rgba(255,255,255,.12);transform:translateY(-1px);box-shadow:0 4px 18px rgba(38,168,255,.25)}
+.btn.primary{
+  background:linear-gradient(90deg,#1d7fd6,#25c47a);border:none;color:#fff;
+  box-shadow:0 0 22px rgba(38,168,255,.4);
+}
+.btn.primary:hover{box-shadow:0 0 32px rgba(45,255,143,.55)}
+.btn:disabled{opacity:.35;cursor:not-allowed;transform:none;box-shadow:none}
+
+/* ============ LAYOUT ============ */
+.wrap{
+  display:grid;grid-template-columns:1fr 330px;gap:22px;
+  max-width:1180px;margin:0 auto;padding:6px 22px 40px;
+}
+@media(max-width:920px){.wrap{grid-template-columns:1fr}}
+
+/* ============ BOARD ============ */
+.board-zone{position:relative}
+.team-edge{
+  display:flex;align-items:center;justify-content:center;gap:10px;
+  font-family:'Orbitron';font-weight:700;font-size:12px;letter-spacing:.3em;
+  padding:7px;text-transform:uppercase;border-radius:10px;margin:8px 0;
+  border:1px dashed transparent;transition:.3s;
+}
+.team-edge.green{color:var(--green);border-color:rgba(45,255,143,.3)}
+.team-edge.blue{color:var(--blue);border-color:rgba(38,168,255,.3)}
+.team-edge .dot{width:9px;height:9px;border-radius:50%;background:currentColor;box-shadow:0 0 10px currentColor}
+.team-edge.active{background:rgba(255,255,255,.05);box-shadow:0 0 24px -6px currentColor}
+
+.board{
+  display:grid;grid-template-columns:repeat(5,1fr);gap:10px;
+  padding:16px;border-radius:20px;
+  background:rgba(255,255,255,.025);
+  border:1px solid var(--card-edge);
+  box-shadow:inset 0 0 60px rgba(0,0,0,.5);
+}
+.colsel{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;padding:0 16px;margin-bottom:8px}
+.colbtn{
+  font-family:'Orbitron';font-weight:700;font-size:13px;color:var(--muted);
+  background:rgba(255,255,255,.04);border:1px solid var(--card-edge);
+  border-radius:10px;padding:7px 0;cursor:pointer;transition:.2s;letter-spacing:.1em;
+}
+.colbtn:hover:not(:disabled){color:var(--txt);border-color:#3a4674;box-shadow:0 0 14px rgba(38,168,255,.3)}
+.colbtn.sel{color:#fff;border-color:var(--gold);box-shadow:0 0 16px rgba(255,209,102,.5);background:rgba(255,209,102,.1)}
+.colbtn:disabled{opacity:.4;cursor:default}
+
+.cell{
+  aspect-ratio:2.5/3.5;border-radius:11px;position:relative;
+  perspective:600px;cursor:pointer;
+}
+.cell.nosel{cursor:default}
+.cardface{
+  position:absolute;inset:0;border-radius:11px;
+  display:flex;align-items:center;justify-content:center;
+  transition:transform .45s, box-shadow .45s, background .45s;
+  border:1px solid var(--card-edge);
+  overflow:hidden;
+}
+.cardface.plateau{
+  background:linear-gradient(150deg,#141a30,#0c1022);
+}
+.cardface.plateau::after{
+  content:"LUMIOS";position:absolute;font-family:'Orbitron';font-weight:900;
+  font-size:9px;letter-spacing:.22em;color:rgba(255,255,255,.07);
+  transform:rotate(-28deg);white-space:nowrap;
+}
+.ballwrap{width:58%;aspect-ratio:1;border-radius:50%;position:relative;transition:.4s}
+.ball{
+  position:absolute;inset:0;border-radius:50%;
+  transition:background .4s, box-shadow .4s;
+}
+.ball::after{
+  content:"";position:absolute;top:12%;left:16%;width:34%;height:26%;
+  border-radius:50%;background:rgba(255,255,255,.55);filter:blur(3px);
+}
+.cell .cardface.hasball{background:linear-gradient(160deg,#181f3a,#0d1226)}
+.cardface.c-red .ball{background:radial-gradient(circle at 35% 30%,#ff8fa0,var(--red) 60%,#a00020);box-shadow:0 0 22px 2px rgba(255,46,77,.8)}
+.cardface.c-red{box-shadow:0 0 18px rgba(255,46,77,.35);border-color:rgba(255,46,77,.5)}
+.cardface.c-blue .ball{background:radial-gradient(circle at 35% 30%,#9fd8ff,var(--blue) 60%,#0a5aa8);box-shadow:0 0 22px 2px rgba(38,168,255,.8)}
+.cardface.c-blue{box-shadow:0 0 18px rgba(38,168,255,.35);border-color:rgba(38,168,255,.5)}
+.cardface.c-green .ball{background:radial-gradient(circle at 35% 30%,#b6ffd9,var(--green) 60%,#0a9a54);box-shadow:0 0 22px 2px rgba(45,255,143,.8)}
+.cardface.c-green{box-shadow:0 0 18px rgba(45,255,143,.35);border-color:rgba(45,255,143,.5)}
+.cell.colhl .cardface{border-color:rgba(255,209,102,.65);box-shadow:0 0 14px rgba(255,209,102,.25)}
+.cell.boomhit .cardface{animation:boomshake .6s}
+@keyframes boomshake{
+  0%,100%{transform:translate(0,0) rotate(0)}
+  15%{transform:translate(-3px,2px) rotate(-3deg)}
+  30%{transform:translate(3px,-2px) rotate(3deg)}
+  45%{transform:translate(-3px,-2px) rotate(-2deg)}
+  60%{transform:translate(3px,2px) rotate(2deg)}
+  75%{transform:translate(-2px,1px) rotate(-1deg)}
+}
+.cell.pop .ballwrap{animation:pop .5s}
+@keyframes pop{0%{transform:scale(1)}40%{transform:scale(1.35)}100%{transform:scale(1)}}
+
+/* ============ SIDE PANEL ============ */
+.panel{display:flex;flex-direction:column;gap:14px}
+.box{
+  background:rgba(255,255,255,.03);border:1px solid var(--card-edge);
+  border-radius:16px;padding:14px 16px;
+}
+.box h3{font-size:12px;letter-spacing:.3em;color:var(--muted);text-transform:uppercase;margin-bottom:10px}
+.players{display:flex;gap:10px}
+.pcard{
+  flex:1;border-radius:12px;padding:10px;text-align:center;
+  border:1px solid var(--card-edge);background:rgba(0,0,0,.25);transition:.3s;
+}
+.pcard.active{border-color:var(--gold);box-shadow:0 0 18px rgba(255,209,102,.35)}
+.pcard .pname{font-weight:700;font-size:16px}
+.pteam{
+  margin-top:5px;font-family:'Orbitron';font-size:10px;font-weight:700;
+  letter-spacing:.18em;padding:3px 8px;border-radius:8px;display:inline-block;
+  background:rgba(255,255,255,.06);color:var(--muted);
+}
+.pteam.blue{background:rgba(38,168,255,.18);color:var(--blue);box-shadow:0 0 12px rgba(38,168,255,.3)}
+.pteam.green{background:rgba(45,255,143,.18);color:var(--green);box-shadow:0 0 12px rgba(45,255,143,.3)}
+.score{display:flex;justify-content:space-around;margin-top:10px;font-family:'Orbitron';font-weight:700;font-size:20px}
+.score .b{color:var(--blue);text-shadow:0 0 12px rgba(38,168,255,.6)}
+.score .g{color:var(--green);text-shadow:0 0 12px rgba(45,255,143,.6)}
+.score .r{color:var(--red);text-shadow:0 0 12px rgba(255,46,77,.6)}
+.score span small{display:block;font-family:'Rajdhani';font-size:10px;color:var(--muted);letter-spacing:.2em;font-weight:600}
+
+/* draw zone */
+.drawzone{display:flex;gap:14px;align-items:center;justify-content:center}
+.deck{
+  width:86px;aspect-ratio:2.5/3.5;border-radius:12px;cursor:pointer;position:relative;
+  background:
+    repeating-linear-gradient(45deg, rgba(255,255,255,.045) 0 6px, transparent 6px 12px),
+    linear-gradient(160deg,#1b2242,#0d1228);
+  border:1px solid #2c3560;
+  display:flex;align-items:center;justify-content:center;
+  transition:.2s;
+  box-shadow:2px 3px 0 #0a0d1c, 4px 6px 0 #070a16, 0 8px 24px rgba(0,0,0,.6);
+}
+.deck::after{
+  content:"DÉ";font-family:'Orbitron';font-weight:900;font-size:15px;letter-spacing:.15em;
+  background:linear-gradient(90deg,var(--blue),var(--green));
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+}
+.deck:hover:not(.off){transform:translateY(-3px);box-shadow:2px 3px 0 #0a0d1c,4px 6px 0 #070a16,0 0 26px rgba(38,168,255,.5)}
+.deck.off{opacity:.4;cursor:default}
+.drawncard{
+  width:96px;aspect-ratio:2.5/3.5;border-radius:12px;position:relative;
+  transform-style:preserve-3d;transition:transform .55s cubic-bezier(.2,.7,.3,1.2);
+}
+.drawncard .f{
+  position:absolute;inset:0;border-radius:12px;backface-visibility:hidden;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
+  border:1px solid #2c3560;
+}
+.drawncard .back{
+  background:repeating-linear-gradient(45deg, rgba(255,255,255,.045) 0 6px, transparent 6px 12px),linear-gradient(160deg,#1b2242,#0d1228);
+}
+.drawncard .front{transform:rotateY(180deg);background:linear-gradient(160deg,#181f3a,#0c1124)}
+.drawncard.flipped{transform:rotateY(180deg)}
+.dcval{font-family:'Orbitron';font-weight:900;font-size:34px}
+.dclab{font-size:11px;font-weight:600;letter-spacing:.12em;color:var(--muted);text-transform:uppercase;text-align:center;padding:0 4px}
+.dcval.boom{font-size:26px;color:var(--red);text-shadow:0 0 16px rgba(255,46,77,.8);animation:boomtxt 1s infinite alternate}
+@keyframes boomtxt{from{transform:scale(1)}to{transform:scale(1.12)}}
+.dcval.move{background:linear-gradient(180deg,#fff,var(--blue));-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none;filter:drop-shadow(0 0 10px rgba(38,168,255,.6))}
+.dcval.low{color:var(--muted)}
+.drawncard .front.flipB{background:linear-gradient(160deg,#0a3f70,#062038);border-color:var(--blue);box-shadow:0 0 24px rgba(38,168,255,.6)}
+.drawncard .front.flipG{background:linear-gradient(160deg,#0a5f3e,#03301d);border-color:var(--green);box-shadow:0 0 24px rgba(45,255,143,.6)}
+
+.status{
+  min-height:52px;display:flex;align-items:center;justify-content:center;text-align:center;
+  font-size:17px;font-weight:600;padding:8px;line-height:1.25;
+}
+.status b{color:var(--gold)}
+.status .tb{color:var(--blue)} .status .tg{color:var(--green)} .status .tr{color:var(--red)}
+
+.log{max-height:170px;overflow-y:auto;font-size:13.5px;line-height:1.5;color:var(--muted)}
+.log div{padding:3px 0;border-bottom:1px dashed rgba(255,255,255,.05)}
+.log .lb{color:var(--blue)} .log .lg{color:var(--green)} .log .lr{color:var(--red)} .log .ly{color:var(--gold)}
+.log::-webkit-scrollbar{width:6px}
+.log::-webkit-scrollbar-thumb{background:#2c3560;border-radius:3px}
+
+/* ============ OVERLAYS ============ */
+.overlay{
+  position:fixed;inset:0;background:rgba(3,5,12,.88);backdrop-filter:blur(8px);
+  display:flex;align-items:center;justify-content:center;z-index:50;padding:20px;
+  opacity:0;pointer-events:none;transition:.35s;
+}
+.overlay.show{opacity:1;pointer-events:auto}
+.modal{
+  max-width:680px;width:100%;max-height:88vh;overflow-y:auto;
+  background:linear-gradient(170deg,#121834,#0a0e20);
+  border:1px solid #2c3560;border-radius:22px;padding:28px;
+  box-shadow:0 0 60px rgba(38,168,255,.2);
+}
+.modal h2{font-size:22px;letter-spacing:.12em;margin-bottom:16px;text-transform:uppercase;
+  background:linear-gradient(90deg,var(--blue),var(--green));-webkit-background-clip:text;background-clip:text;color:transparent}
+.rulecard{
+  border:1px solid var(--card-edge);border-radius:14px;padding:14px 16px;margin-bottom:12px;
+  background:rgba(255,255,255,.03);
+}
+.rulecard h4{font-family:'Orbitron';font-size:12px;letter-spacing:.2em;color:var(--gold);margin-bottom:8px;text-transform:uppercase}
+.rulecard p, .rulecard li{font-size:15px;line-height:1.55;color:#c8cfec}
+.rulecard ul{padding-left:18px;margin-top:4px}
+.modal .btn{margin-top:8px}
+
+/* start screen */
+#start .modal{text-align:center;max-width:520px}
+#start .bigbrand{
+  font-family:'Orbitron';font-weight:900;font-size:clamp(34px,7vw,54px);letter-spacing:.12em;
+  background:linear-gradient(90deg,var(--red) 0%,var(--blue) 50%,var(--green) 100%);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 0 20px rgba(38,168,255,.5));
+  animation:glowpulse 3s infinite alternate;
+}
+@keyframes glowpulse{from{filter:drop-shadow(0 0 12px rgba(38,168,255,.4))}to{filter:drop-shadow(0 0 26px rgba(45,255,143,.6))}}
+#start .sub{letter-spacing:.4em;color:var(--muted);font-weight:600;text-transform:uppercase;font-size:13px;margin:6px 0 22px}
+#start input{
+  width:100%;margin:6px 0;padding:12px 16px;border-radius:12px;font-family:'Rajdhani';
+  font-size:17px;font-weight:600;color:var(--txt);
+  background:rgba(255,255,255,.05);border:1px solid var(--card-edge);outline:none;transition:.2s;
+}
+#start input:focus{border-color:var(--blue);box-shadow:0 0 14px rgba(38,168,255,.35)}
+#start .btn.primary{width:100%;margin-top:16px;font-size:18px;padding:13px}
+#start .promo{margin-top:16px;font-size:13px;color:var(--muted)}
+#start .promo a{color:var(--blue);text-decoration:none}
+
+/* win screen */
+#win .modal{text-align:center}
+#win h2{font-size:30px}
+.wintxt{font-size:20px;margin:10px 0 20px;font-weight:600}
+.confetti{position:fixed;top:-12px;border-radius:3px;z-index:60;pointer-events:none}
+@keyframes fall{to{transform:translateY(105vh) rotate(720deg)}}
+
+footer{
+  text-align:center;color:var(--muted);font-size:13px;padding:16px;letter-spacing:.05em;
+}
+footer a{color:var(--blue);text-decoration:none}
+
+@media(max-width:560px){
+  .board{gap:6px;padding:10px}
+  .colsel{gap:6px;padding:0 10px}
+  header{padding:12px 14px}
+  .wrap{padding:4px 12px 30px;gap:14px}
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">LUMIOS<small>LE JEU DE CARTES</small></div>
+  <div class="hbtns">
+    <button class="btn" id="btnRules">📜 Règles</button>
+    <button class="btn" id="btnSound">🔊 Son</button>
+    <button class="btn" id="btnNew">↻ Nouvelle partie</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <!-- BOARD -->
+  <div class="board-zone">
+    <div class="team-edge green" id="edgeGreen"><span class="dot"></span> Camp Vert <span class="dot"></span></div>
+    <div class="colsel" id="colsel"></div>
+    <div class="board" id="board"></div>
+    <div class="team-edge blue" id="edgeBlue"><span class="dot"></span> Camp Bleu <span class="dot"></span></div>
+  </div>
+
+  <!-- PANEL -->
+  <div class="panel">
+    <div class="box">
+      <h3>Joueurs</h3>
+      <div class="players">
+        <div class="pcard" id="p0"><div class="pname"></div><div class="pteam">— équipe ? —</div></div>
+        <div class="pcard" id="p1"><div class="pname"></div><div class="pteam">— équipe ? —</div></div>
+      </div>
+      <div class="score">
+        <span class="b" id="scB">0<small>BLEU</small></span>
+        <span class="r" id="scR">5<small>ROUGE</small></span>
+        <span class="g" id="scG">0<small>VERT</small></span>
+      </div>
+    </div>
+
+    <div class="box">
+      <h3>Pioche</h3>
+      <div class="drawzone">
+        <div class="deck" id="deck" title="Tirer une carte Dé"></div>
+        <div class="drawncard" id="drawn">
+          <div class="f back"></div>
+          <div class="f front" id="drawnFront"><div class="dcval">?</div></div>
+        </div>
+      </div>
+      <div class="status" id="status">…</div>
+    </div>
+
+    <div class="box">
+      <h3>Journal de partie</h3>
+      <div class="log" id="log"></div>
+    </div>
+  </div>
+</div>
+
+<footer>
+  Goodies officiel — <a href="https://www.lumios-le-jeu.fr/" target="_blank" rel="noopener">www.lumios-le-jeu.fr</a> · Le jeu de boules lumineuses pour les enfants… et les parents !
+</footer>
+
+<!-- START -->
+<div class="overlay show" id="start">
+  <div class="modal">
+    <div class="bigbrand">LUMIOS</div>
+    <div class="sub">Le jeu de cartes · 52 cartes</div>
+    <input id="name0" maxlength="14" placeholder="Nom du joueur 1" value="Joueur 1">
+    <input id="name1" maxlength="14" placeholder="Nom du joueur 2" value="Joueur 2">
+    <button class="btn primary" id="btnStart">⚡ Jouer</button>
+    <div class="promo">Découvrez le vrai jeu de boules lumineuses sur <a href="https://www.lumios-le-jeu.fr/" target="_blank" rel="noopener">lumios-le-jeu.fr</a></div>
+  </div>
+</div>
+
+<!-- RULES -->
+<div class="overlay" id="rules">
+  <div class="modal">
+    <h2>Les 3 cartes Règles</h2>
+    <div class="rulecard">
+      <h4>Carte règle 1 · Mise en place</h4>
+      <p>Pose les 25 cartes plateau en grille de 5 colonnes × 5 lignes. Sur la ligne centrale (ligne 3), pose les 5 cartes <b style="color:var(--red)">rouges</b>. Chaque joueur se place d'un côté du plateau.</p>
+    </div>
+    <div class="rulecard">
+      <h4>Carte règle 2 · Le tour de jeu</h4>
+      <p>À ton tour : choisis une <b>colonne visée</b> puis tire une carte <b>Dé</b>.</p>
+      <ul>
+        <li><b>Dé 1 ou 2</b> : trop faible… tour perdu, au joueur suivant !</li>
+        <li><b>Dé 3, 4 ou 5</b> : si tu n'as pas encore d'équipe, tire une carte <b>Flip</b> : verte → équipe <span style="color:var(--green)">VERTE</span>, bleue → équipe <span style="color:var(--blue)">BLEUE</span>. La carte lumineuse de la colonne visée prend la couleur de ton équipe.</li>
+        <li><b>Dé 4</b> : la carte transformée avance de <b>+1 case</b> · <b>Dé 5</b> : <b>+2 cases</b> (vers le camp adverse).</li>
+        <li><b>Dé BOOM 💥</b> : tu n'avances pas, mais la carte visée et les cases autour (en croix) changent : plateau → inchangé · rouge → tire un Flip (50/50) · bleue → verte · verte → bleue.</li>
+      </ul>
+    </div>
+    <div class="rulecard">
+      <h4>Carte règle 3 · Rejouer &amp; victoire</h4>
+      <p>Si tu <b>gagnes une carte</b> de ta couleur sans en perdre une pendant ton tour → tu <b style="color:var(--gold)">rejoues</b> ! La partie s'arrête quand une équipe a transformé les <b>5 cartes rouges</b> initiales à sa couleur : <span style="color:var(--blue)">tout bleu</span> ou <span style="color:var(--green)">tout vert</span> = victoire !</p>
+    </div>
+    <div class="rulecard">
+      <h4>Contenu du paquet · 52 cartes</h4>
+      <p>25 cartes plateau noires LUMIOS · 5 cartes rouges · cartes réversibles bleu/vert · 2 cartes Flip (1 bleue, 1 verte) · 6 cartes Dé (1, 2, 3, 4, 5 et BOOM) · 3 cartes règles.</p>
+    </div>
+    <button class="btn primary" id="btnCloseRules">C'est parti !</button>
+  </div>
+</div>
+
+<!-- WIN -->
+<div class="overlay" id="win">
+  <div class="modal">
+    <h2 id="winTitle">Victoire !</h2>
+    <div class="wintxt" id="winTxt"></div>
+    <button class="btn primary" id="btnRestart">↻ Rejouer</button>
+    <div style="margin-top:14px;font-size:14px;color:var(--muted)">
+      Envie d'y jouer en vrai, dans le jardin ? 👉 <a href="https://www.lumios-le-jeu.fr/" target="_blank" rel="noopener" style="color:var(--blue)">lumios-le-jeu.fr</a>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ==========================================================
+   LUMIOS CARTES — simulateur
+   Règles paramétrables ci-dessous.
+   ========================================================== */
+const CONFIG = {
+  SIZE: 5,               // plateau 5x5
+  MID_ROW: 2,            // ligne centrale (index 0..4) où sont posées les 5 rouges
+  STEAL: true,           // un dé 3-5 transforme la carte de la colonne même si elle est déjà colorée (permet de reprendre une carte adverse)
+  ADVANCE_TOWARD: 'opponent', // 'opponent' : bleu avance vers le haut (camp vert), vert vers le bas
+  ANIM: true
+};
+
+const $ = s => document.querySelector(s);
+const sleep = ms => new Promise(r => setTimeout(r, CONFIG.ANIM ? ms : 0));
+const rnd = () => Math.random();
+
+/* ---------- Audio (mini synthé WebAudio) ---------- */
+let audioOn = true, actx = null;
+function beep(freq=440, dur=.09, type='sine', vol=.15){
+  if(!audioOn) return;
+  try{
+    actx = actx || new (window.AudioContext||window.webkitAudioContext)();
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = type; o.frequency.value = freq;
+    g.gain.setValueAtTime(vol, actx.currentTime);
+    g.gain.exponentialRampToValueAtTime(.001, actx.currentTime + dur);
+    o.connect(g); g.connect(actx.destination);
+    o.start(); o.stop(actx.currentTime + dur);
+  }catch(e){}
+}
+const sfx = {
+  select : () => beep(520,.06,'triangle'),
+  draw   : () => { beep(300,.08,'square',.08); setTimeout(()=>beep(430,.1,'square',.08),90); },
+  good   : () => { beep(523,.09); setTimeout(()=>beep(659,.09),100); setTimeout(()=>beep(784,.14),200); },
+  bad    : () => { beep(220,.18,'sawtooth',.1); },
+  boom   : () => { beep(90,.4,'sawtooth',.3); setTimeout(()=>beep(60,.5,'sawtooth',.25),120); },
+  flip   : () => { beep(880,.05,'triangle',.1); setTimeout(()=>beep(660,.05,'triangle',.1),70); setTimeout(()=>beep(990,.09,'triangle',.12),150); },
+  win    : () => [523,659,784,1046,1318].forEach((f,i)=>setTimeout(()=>beep(f,.22,'triangle',.18), i*140))
+};
+
+/* ---------- État ---------- */
+let G = null;
+
+function newGame(names){
+  G = {
+    // 5 cartes lumineuses : une par colonne, ligne centrale, rouges
+    balls: Array.from({length:CONFIG.SIZE}, (_,c)=>({col:c, row:CONFIG.MID_ROW, color:'red'})),
+    players: [
+      {name:names[0]||'Joueur 1', team:null},
+      {name:names[1]||'Joueur 2', team:null}
+    ],
+    cur: 0,
+    selCol: null,
+    phase: 'select',   // select -> draw -> anim -> (next|win)
+    turn: 1,
+    over: false
+  };
+  $('#log').innerHTML = '';
+  $('#drawn').classList.remove('flipped');
+  document.querySelectorAll('.confetti').forEach(el=>el.remove());
+  log(`⚡ Nouvelle partie : <b>${esc(G.players[0].name)}</b> vs <b>${esc(G.players[1].name)}</b>`, 'ly');
+  render();
+  setStatus(`<b>${esc(cp().name)}</b> — choisis une colonne visée !`);
+}
+
+const cp = () => G.players[G.cur];
+const esc = s => s.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const ballAt = (row,col) => G.balls.find(b => b.row===row && b.col===col);
+const teamFr = t => t==='blue' ? 'BLEUE' : t==='green' ? 'VERTE' : '?';
+const teamCls = t => t==='blue' ? 'tb' : t==='green' ? 'tg' : '';
+
+/* ---------- Rendu ---------- */
+function render(){
+  // plateau
+  const board = $('#board');
+  board.innerHTML = '';
+  for(let r=0; r<CONFIG.SIZE; r++){
+    for(let c=0; c<CONFIG.SIZE; c++){
+      const cell = document.createElement('div');
+      cell.className = 'cell';
+      cell.id = `cell-${r}-${c}`;
+      const b = ballAt(r,c);
+      const face = document.createElement('div');
+      face.className = 'cardface ' + (b ? `hasball c-${b.color}` : 'plateau');
+      if(b) face.innerHTML = '<div class="ballwrap"><div class="ball"></div></div>';
+      cell.appendChild(face);
+      if(G.phase==='select' && !G.over){
+        cell.onclick = () => selectCol(c);
+      } else cell.classList.add('nosel');
+      if(G.selCol===c) cell.classList.add('colhl');
+      board.appendChild(cell);
+    }
+  }
+  // sélecteurs de colonnes
+  const cs = $('#colsel');
+  cs.innerHTML = '';
+  for(let c=0; c<CONFIG.SIZE; c++){
+    const btn = document.createElement('button');
+    btn.className = 'colbtn' + (G.selCol===c ? ' sel' : '');
+    btn.textContent = 'C' + (c+1);
+    btn.disabled = G.phase!=='select' || G.over;
+    btn.onclick = () => selectCol(c);
+    cs.appendChild(btn);
+  }
+  // joueurs
+  G.players.forEach((p,i)=>{
+    const el = $('#p'+i);
+    el.classList.toggle('active', i===G.cur && !G.over);
+    el.querySelector('.pname').textContent = p.name;
+    const t = el.querySelector('.pteam');
+    t.className = 'pteam ' + (p.team||'');
+    t.textContent = p.team ? 'ÉQUIPE ' + teamFr(p.team) : '— équipe ? —';
+  });
+  // score
+  const n = c => G.balls.filter(b=>b.color===c).length;
+  $('#scB').firstChild.textContent = n('blue');
+  $('#scR').firstChild.textContent = n('red');
+  $('#scG').firstChild.textContent = n('green');
+  // camps
+  $('#edgeBlue').classList.toggle('active', !G.over && cp().team==='blue');
+  $('#edgeGreen').classList.toggle('active', !G.over && cp().team==='green');
+  // pioche
+  $('#deck').classList.toggle('off', G.phase!=='draw' || G.over);
+}
+
+function setStatus(html){ $('#status').innerHTML = html; }
+function log(html, cls=''){
+  const d = document.createElement('div');
+  if(cls) d.className = cls;
+  d.innerHTML = html;
+  $('#log').prepend(d);
+}
+
+/* ---------- Tour de jeu ---------- */
+function selectCol(c){
+  if(G.phase!=='select' || G.over) return;
+  G.selCol = c;
+  G.phase = 'draw';
+  sfx.select();
+  render();
+  setStatus(`Colonne <b>C${c+1}</b> visée — <b>${esc(cp().name)}</b>, tire une carte Dé !`);
+}
+
+async function showDrawn(html, cls=''){
+  const dc = $('#drawn');
+  dc.classList.remove('flipped');
+  await sleep(220);
+  $('#drawnFront').innerHTML = html;
+  $('#drawnFront').className = 'f front ' + cls;
+  sfx.draw();
+  dc.classList.add('flipped');
+  await sleep(650);
+}
+
+function drawDiceCard(){
+  // 6 cartes dé : 1,2,3,4,5,BOOM — tirage équiprobable (pioche remélangée)
+  const faces = [1,2,3,4,5,'BOOM'];
+  return faces[Math.floor(rnd()*6)];
+}
+function drawFlipCard(){ return rnd() < .5 ? 'blue' : 'green'; }
+
+async function onDeck(){
+  if(G.phase!=='draw' || G.over) return;
+  G.phase = 'anim';
+  render();
+
+  const p = cp();
+  const before = snapshot();
+  const dice = drawDiceCard();
+
+  if(dice==='BOOM'){
+    await showDrawn('<div class="dcval boom">💥<br>BOOM</div>', '');
+    log(`<b>${esc(p.name)}</b> tire… <span class="lr">💥 BOOM !</span>`);
+    await resolveBoom();
+  } else {
+    const cls = dice>=3 ? 'move' : 'low';
+    await showDrawn(`<div class="dcval ${cls}">${dice}</div><div class="dclab">avance de ${dice} case${dice>1?'s':''}</div>`);
+    log(`<b>${esc(p.name)}</b> tire un dé <b>${dice}</b> (colonne C${G.selCol+1})`);
+    if(dice < 3){
+      sfx.bad();
+      setStatus(`Dé <b>${dice}</b>… trop faible ! Tour perdu 😅`);
+      await sleep(1100);
+    } else {
+      await resolveMove(dice);
+    }
+  }
+
+  if(checkWin()) return;
+
+  // règle du rejeu : carte gagnée sans perte
+  const {gained, lost} = diff(before);
+  const replay = p.team && gained>0 && lost===0;
+  G.selCol = null;
+  if(replay){
+    sfx.good();
+    log(`⭐ <b>${esc(p.name)}</b> a gagné une carte sans en perdre : il <b>rejoue</b> !`, 'ly');
+    setStatus(`⭐ <b>${esc(p.name)}</b> rejoue ! Choisis une colonne.`);
+  } else {
+    G.cur = 1 - G.cur;
+    G.turn++;
+    setStatus(`À toi, <b>${esc(cp().name)}</b> — choisis une colonne visée !`);
+  }
+  G.phase = 'select';
+  render();
+}
+
+function snapshot(){ return G.balls.map(b=>b.color); }
+function diff(before){
+  const t = cp().team;
+  if(!t) return {gained:0, lost:0};
+  let gained=0, lost=0;
+  G.balls.forEach((b,i)=>{
+    if(before[i]!==t && b.color===t) gained++;
+    if(before[i]===t && b.color!==t) lost++;
+  });
+  return {gained, lost};
+}
+
+/* Dé 3/4/5 : flip éventuel, transformation, avance */
+async function resolveMove(dice){
+  const p = cp();
+  // première équipe : tirage Flip (2 cartes Flip : si l'adversaire a déjà pioché la sienne, il reste l'autre couleur)
+  if(!p.team){
+    await sleep(350);
+    const other = G.players[1-G.cur].team;
+    const f = other ? (other==='blue' ? 'green' : 'blue') : drawFlipCard();
+    sfx.flip();
+    await showDrawn(
+      `<div class="dcval" style="font-size:20px;color:${f==='blue'?'var(--blue)':'var(--green)'}">FLIP</div>
+       <div class="dclab" style="color:${f==='blue'?'var(--blue)':'var(--green)'}">équipe ${f==='blue'?'bleue':'verte'}</div>`,
+      f==='blue' ? 'flipB' : 'flipG'
+    );
+    p.team = f;
+    log(`🪙 Carte Flip : <b>${esc(p.name)}</b> rejoint l'équipe <span class="l${f==='blue'?'b':'g'}"><b>${teamFr(f)}</b></span> !`);
+    render();
+    await sleep(300);
+  }
+  const ball = G.balls.find(b=>b.col===G.selCol);
+  const wasMine = ball.color===p.team;
+  if(!CONFIG.STEAL && ball.color!=='red' && !wasMine){
+    setStatus(`La carte de C${G.selCol+1} est déjà à l'adversaire — rien ne se passe.`);
+    await sleep(900);
+    return;
+  }
+  if(!wasMine){
+    ball.color = p.team;
+    popCell(ball.row, ball.col);
+    sfx.good();
+    log(`✨ La carte de C${G.selCol+1} devient <span class="l${p.team==='blue'?'b':'g'}"><b>${teamFr(p.team)}</b></span> !`);
+    render();
+    await sleep(450);
+  }
+  // avance
+  const steps = dice===4 ? 1 : dice===5 ? 2 : 0;
+  if(steps>0){
+    const dir = (CONFIG.ADVANCE_TOWARD==='opponent')
+      ? (p.team==='blue' ? -1 : +1)   // bleu (camp bas) monte, vert (camp haut) descend
+      : (p.team==='blue' ? +1 : -1);
+    for(let s=0; s<steps; s++){
+      const nr = ball.row + dir;
+      if(nr<0 || nr>=CONFIG.SIZE) break;
+      ball.row = nr;
+      render();
+      popCell(ball.row, ball.col);
+      beep(600+s*120,.07,'triangle',.12);
+      await sleep(330);
+    }
+    log(`➡️ La carte avance de +${steps} case${steps>1?'s':''} dans C${G.selCol+1}`);
+  }
+  setStatus(`Dé <b>${dice}</b> — bien joué <b>${esc(p.name)}</b> !`);
+}
+
+/* Dé BOOM : croix autour de la carte lumineuse de la colonne visée */
+async function resolveBoom(){
+  sfx.boom();
+  const target = G.balls.find(b=>b.col===G.selCol);
+  const i = target.row, j = target.col;
+  const cross = [[i,j],[i-1,j],[i+1,j],[i,j-1],[i,j+1]]
+    .filter(([r,c]) => r>=0 && r<CONFIG.SIZE && c>=0 && c<CONFIG.SIZE);
+  // animation de secousse
+  cross.forEach(([r,c])=>{
+    const el = $(`#cell-${r}-${c}`);
+    if(el) el.classList.add('boomhit');
+  });
+  await sleep(650);
+  const changes = [];
+  for(const [r,c] of cross){
+    const b = ballAt(r,c);
+    if(!b) continue;            // carte plateau : ne change pas
+    const old = b.color;
+    if(b.color==='red'){
+      b.color = drawFlipCard(); // rouge : tirage Flip 50/50
+      changes.push(`C${c+1} : rouge → ${teamFr(b.color)} (flip)`);
+    } else if(b.color==='blue'){
+      b.color = 'green';
+      changes.push(`C${c+1} : bleue → VERTE`);
+    } else {
+      b.color = 'blue';
+      changes.push(`C${c+1} : verte → BLEUE`);
+    }
+    popCell(r,c);
+  }
+  render();
+  if(changes.length){
+    log(`💥 BOOM en C${j+1} ! ${changes.join(' · ')}`, 'lr');
+    setStatus(`💥 <b>BOOM !</b> Les cartes autour changent de couleur !`);
+  } else {
+    log(`💥 BOOM en C${j+1}… mais rien autour ne change.`, 'lr');
+    setStatus(`💥 BOOM… sans effet cette fois !`);
+  }
+  await sleep(1000);
+}
+
+function popCell(r,c){
+  const el = $(`#cell-${r}-${c}`);
+  if(!el) return;
+  el.classList.remove('pop'); void el.offsetWidth;
+  el.classList.add('pop');
+}
+
+/* ---------- Fin de partie ---------- */
+function checkWin(){
+  for(const t of ['blue','green']){
+    if(G.balls.every(b=>b.color===t)){
+      G.over = true;
+      render();
+      const winner = G.players.find(p=>p.team===t);
+      const wname = winner ? esc(winner.name) : `L'équipe ${teamFr(t)}`;
+      $('#winTitle').innerHTML = t==='blue'
+        ? '<span style="color:var(--blue)">Victoire BLEUE !</span>'
+        : '<span style="color:var(--green)">Victoire VERTE !</span>';
+      $('#winTxt').innerHTML = `🏆 <b>${wname}</b> a transformé les 5 cartes lumineuses en <b>${teamFr(t)}</b> en ${G.turn} tours !`;
+      log(`🏆 <b>${wname}</b> gagne la partie !`, 'ly');
+      sfx.win();
+      confetti(t);
+      setTimeout(()=>$('#win').classList.add('show'), 700);
+      return true;
+    }
+  }
+  return false;
+}
+
+function confetti(team){
+  const colors = team==='blue' ? ['#26a8ff','#9fd8ff','#ffd166','#fff'] : ['#2dff8f','#b6ffd9','#ffd166','#fff'];
+  for(let i=0;i<80;i++){
+    const c = document.createElement('div');
+    c.className = 'confetti';
+    const size = 5 + rnd()*7;
+    c.style.cssText = `left:${rnd()*100}vw;width:${size}px;height:${size*1.4}px;background:${colors[Math.floor(rnd()*colors.length)]};animation:fall ${2.4+rnd()*2.4}s ${rnd()*1.2}s linear forwards;`;
+    document.body.appendChild(c);
+    setTimeout(()=>c.remove(), 7000);
+  }
+}
+
+/* ---------- UI ---------- */
+$('#deck').onclick = onDeck;
+$('#btnRules').onclick = () => $('#rules').classList.add('show');
+$('#btnCloseRules').onclick = () => $('#rules').classList.remove('show');
+$('#rules').onclick = e => { if(e.target.id==='rules') $('#rules').classList.remove('show'); };
+$('#btnSound').onclick = function(){ audioOn = !audioOn; this.textContent = audioOn ? '🔊 Son' : '🔇 Muet'; };
+$('#btnNew').onclick = () => { $('#win').classList.remove('show'); $('#start').classList.add('show'); };
+$('#btnRestart').onclick = () => { $('#win').classList.remove('show'); $('#start').classList.add('show'); };
+$('#btnStart').onclick = () => {
+  const n0 = $('#name0').value.trim() || 'Joueur 1';
+  const n1 = $('#name1').value.trim() || 'Joueur 2';
+  $('#start').classList.remove('show');
+  newGame([n0,n1]);
+};
+document.addEventListener('keydown', e=>{
+  if(e.key==='Escape'){ $('#rules').classList.remove('show'); }
+});
+
+/* état initial (derrière l'écran d'accueil) */
+newGame(['Joueur 1','Joueur 2']);
+
+/* export pour tests automatisés */
+if(typeof window!=='undefined'){
+  window.__LUMIOS__ = { get G(){return G}, newGame, selectCol, onDeck, drawDiceCard, drawFlipCard, checkWin, CONFIG };
+}
+</script>
+</body>
+</html>
