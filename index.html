@@ -629,7 +629,8 @@ function diff(before){
 async function resolveMove(dice){
   const p = cp();
   const ball = G.balls.find(b=>b.col===G.selCol);
-  const i = (G.cur === 0) ? (5 - ball.row) : (ball.row + 1);
+  const isTop = p.team ? (p.team === 'green') : (G.cur === 1);
+  const i = isTop ? (ball.row + 1) : (5 - ball.row);
   const isSufficient = (dice >= i);
 
   if (!isSufficient) {
@@ -666,12 +667,11 @@ async function resolveMove(dice){
       const f = drawFlipCard();
       ball.color = f;
       log(`🎲 La carte rouge devient <span class="l${f==='blue'?'b':'g'}"><b>${teamFr(f)}</b></span> (aléatoire 50/50) !`);
-    } else if (ball.color === 'blue') {
-      ball.color = 'green';
-      log(`✨ La carte bleue devient <span class="lg"><b>VERTE</b></span> !`);
-    } else if (ball.color === 'green') {
-      ball.color = 'blue';
-      log(`✨ La carte verte devient <span class="lb"><b>BLEUE</b></span> !`);
+    } else if (ball.color !== p.team) {
+      ball.color = p.team;
+      log(`✨ La carte devient <span class="l${p.team==='blue'?'b':'g'}"><b>${teamFr(p.team)}</b></span> !`);
+    } else {
+      log(`✨ La carte reste <span class="l${p.team==='blue'?'b':'g'}"><b>${teamFr(p.team)}</b></span> !`);
     }
     popCell(ball.row, ball.col);
     sfx.good();
@@ -681,7 +681,7 @@ async function resolveMove(dice){
   // avance
   const steps = dice===4 ? 1 : dice===5 ? 2 : 0;
   if(steps>0){
-    const dir = (G.cur === 0) ? +1 : -1; // Joueur 1 (bas) tire vers la ligne 4 (+1), Joueur 2 (haut) vers la ligne 0 (-1)
+    const dir = (p.team === 'green') ? +1 : -1; // Green avance vers le bas (+1), Blue avance vers le haut (-1)
     for(let s=0; s<steps; s++){
       const nr = ball.row + dir;
       if(nr<0 || nr>=CONFIG.SIZE) break;
