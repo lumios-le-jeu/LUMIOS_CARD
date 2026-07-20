@@ -499,7 +499,7 @@ function render(){
       face.className = 'cardface ' + (b ? `hasball c-${b.color}` : 'plateau');
       if(b) face.innerHTML = '<div class="ballwrap"><div class="ball"></div></div>';
       cell.appendChild(face);
-      if(G.phase==='select' && !G.over){
+      if((G.phase==='select' || G.phase==='draw') && !G.over){
         cell.onclick = () => selectCol(c);
       } else cell.classList.add('nosel');
       if(G.selCol===c) cell.classList.add('colhl');
@@ -513,7 +513,7 @@ function render(){
     const btn = document.createElement('button');
     btn.className = 'colbtn' + (G.selCol===c ? ' sel' : '');
     btn.textContent = 'C' + (c+1);
-    btn.disabled = G.phase!=='select' || G.over;
+    btn.disabled = (G.phase!=='select' && G.phase!=='draw') || G.over;
     btn.onclick = () => selectCol(c);
     cs.appendChild(btn);
   }
@@ -548,7 +548,7 @@ function log(html, cls=''){
 
 /* ---------- Tour de jeu ---------- */
 function selectCol(c){
-  if(G.phase!=='select' || G.over) return;
+  if((G.phase!=='select' && G.phase!=='draw') || G.over) return;
   G.selCol = c;
   G.phase = 'draw';
   sfx.select();
@@ -591,13 +591,7 @@ async function onDeck(){
     const cls = dice>=3 ? 'move' : 'low';
     await showDrawn(`<div class="dcval ${cls}">${dice}</div><div class="dclab">avance de ${dice} case${dice>1?'s':''}</div>`);
     log(`<b>${esc(p.name)}</b> tire un dé <b>${dice}</b> (colonne C${G.selCol+1})`);
-    if(dice < 3){
-      sfx.bad();
-      setStatus(`Dé <b>${dice}</b>… trop faible ! Tour perdu 😅`);
-      await sleep(1100);
-    } else {
-      await resolveMove(dice);
-    }
+    await resolveMove(dice);
   }
 
   if(checkWin()) return;
@@ -634,43 +628,60 @@ function diff(before){
 /* Dé 3/4/5 : flip éventuel, transformation, avance */
 async function resolveMove(dice){
   const p = cp();
-  // première équipe : tirage Flip (2 cartes Flip : si l'adversaire a déjà pioché la sienne, il reste l'autre couleur)
-  if(!p.team){
-    await sleep(350);
-    const other = G.players[1-G.cur].team;
-    const f = other ? (other==='blue' ? 'green' : 'blue') : drawFlipCard();
-    sfx.flip();
-    await showDrawn(
-      `<div class="dcval" style="font-size:20px;color:${f==='blue'?'var(--blue)':'var(--green)'}">FLIP</div>
-       <div class="dclab" style="color:${f==='blue'?'var(--blue)':'var(--green)'}">équipe ${f==='blue'?'bleue':'verte'}</div>`,
-      f==='blue' ? 'flipB' : 'flipG'
-    );
-    p.team = f;
-    log(`🪙 Carte Flip : <b>${esc(p.name)}</b> rejoint l'équipe <span class="l${f==='blue'?'b':'g'}"><b>${teamFr(f)}</b></span> !`);
-    render();
-    await sleep(300);
-  }
   const ball = G.balls.find(b=>b.col===G.selCol);
-  const wasMine = ball.color===p.team;
-  if(!CONFIG.STEAL && ball.color!=='red' && !wasMine){
-    setStatus(`La carte de C${G.selCol+1} est déjà à l'adversaire — rien ne se passe.`);
+  const i = (G.cur === 0) ? (5 - ball.row) : (ball.row + 1);
+  const isSufficient = (dice >= i);
+
+  if (!isSufficient) {
+    sfx.bad();
+    setStatus(`Dé <b>${dice}</b>… insuffisant (distance = ${i}) ! Pas de changement de couleur.`);
+    log(`❌ Dé insuffisant (${dice} &lt; distance ${i}) — la carte ne change pas de couleur !`);
     await sleep(900);
-    return;
-  }
-  if(!wasMine){
-    ball.color = p.team;
+  } else {
+    // première équipe : tirage Flip
+    if(!p.team){
+      await sleep(350);
+      const otherPlayer = G.players[1-G.cur];
+      const other = otherPlayer.team;
+      const f = other ? (other==='blue' ? 'green' : 'blue') : drawFlipCard();
+      sfx.flip();
+      await showDrawn(
+        `<div class="dcval" style="font-size:20px;color:${f==='blue'?'var(--blue)':'var(--green)'}">FLIP</div>
+         <div class="dclab" style="color:${f==='blue'?'var(--blue)':'var(--green)'}">équipe ${f==='blue'?'bleue':'verte'}</div>`,
+        f==='blue' ? 'flipB' : 'flipG'
+      );
+      p.team = f;
+      log(`🪙 Carte Flip : <b>${esc(p.name)}</b> rejoint l'équipe <span class="l${f==='blue'?'b':'g'}"><b>${teamFr(f)}</b></span> !`);
+      
+      // Assigner automatiquement l'autre équipe
+      otherPlayer.team = (f === 'blue') ? 'green' : 'blue';
+      log(`🤖 L'autre joueur rejoint automatiquement l'équipe <span class="l${otherPlayer.team==='blue'?'b':'g'}"><b>${teamFr(otherPlayer.team)}</b></span> !`);
+      
+      render();
+      await sleep(300);
+    }
+    
+    // Changement de couleur
+    if (ball.color === 'red') {
+      const f = drawFlipCard();
+      ball.color = f;
+      log(`🎲 La carte rouge devient <span class="l${f==='blue'?'b':'g'}"><b>${teamFr(f)}</b></span> (aléatoire 50/50) !`);
+    } else if (ball.color === 'blue') {
+      ball.color = 'green';
+      log(`✨ La carte bleue devient <span class="lg"><b>VERTE</b></span> !`);
+    } else if (ball.color === 'green') {
+      ball.color = 'blue';
+      log(`✨ La carte verte devient <span class="lb"><b>BLEUE</b></span> !`);
+    }
     popCell(ball.row, ball.col);
     sfx.good();
-    log(`✨ La carte de C${G.selCol+1} devient <span class="l${p.team==='blue'?'b':'g'}"><b>${teamFr(p.team)}</b></span> !`);
     render();
     await sleep(450);
   }
   // avance
   const steps = dice===4 ? 1 : dice===5 ? 2 : 0;
   if(steps>0){
-    const dir = (CONFIG.ADVANCE_TOWARD==='opponent')
-      ? (p.team==='blue' ? -1 : +1)   // bleu (camp bas) monte, vert (camp haut) descend
-      : (p.team==='blue' ? +1 : -1);
+    const dir = (G.cur === 0) ? +1 : -1; // Joueur 1 (bas) tire vers la ligne 4 (+1), Joueur 2 (haut) vers la ligne 0 (-1)
     for(let s=0; s<steps; s++){
       const nr = ball.row + dir;
       if(nr<0 || nr>=CONFIG.SIZE) break;
