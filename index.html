@@ -667,11 +667,12 @@ async function resolveMove(dice){
       const f = drawFlipCard();
       ball.color = f;
       log(`🎲 La carte rouge devient <span class="l${f==='blue'?'b':'g'}"><b>${teamFr(f)}</b></span> (aléatoire 50/50) !`);
-    } else if (ball.color !== p.team) {
-      ball.color = p.team;
-      log(`✨ La carte devient <span class="l${p.team==='blue'?'b':'g'}"><b>${teamFr(p.team)}</b></span> !`);
-    } else {
-      log(`✨ La carte reste <span class="l${p.team==='blue'?'b':'g'}"><b>${teamFr(p.team)}</b></span> !`);
+    } else if (ball.color === 'blue') {
+      ball.color = 'green';
+      log(`✨ La carte bleue devient <span class="lg"><b>VERTE</b></span> !`);
+    } else if (ball.color === 'green') {
+      ball.color = 'blue';
+      log(`✨ La carte verte devient <span class="lb"><b>BLEUE</b></span> !`);
     }
     popCell(ball.row, ball.col);
     sfx.good();
