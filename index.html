@@ -664,9 +664,8 @@ async function resolveMove(dice){
     
     // Changement de couleur
     if (ball.color === 'red') {
-      const f = drawFlipCard();
-      ball.color = f;
-      log(`🎲 La carte rouge devient <span class="l${f==='blue'?'b':'g'}"><b>${teamFr(f)}</b></span> (aléatoire 50/50) !`);
+      ball.color = p.team;
+      log(`🎲 La carte rouge devient <span class="l${p.team==='blue'?'b':'g'}"><b>${teamFr(p.team)}</b></span> !`);
     } else if (ball.color === 'blue') {
       ball.color = 'green';
       log(`✨ La carte bleue devient <span class="lg"><b>VERTE</b></span> !`);
